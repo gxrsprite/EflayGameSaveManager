@@ -624,6 +624,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // Zip mode: ask user where to save the downloaded zip file
         val hasZipUnits = ctx.game.saveUnits.any { it.unitType == SaveUnitType.Zip }
         if (hasZipUnits) {
+            if (ctx.game.name.equals("NFS9", ignoreCase = true)) {
+                setStatus("NFS9 ZIP 模式无法保留目标设备按键，请使用文件夹模式。")
+                return
+            }
             _uiState.value = _uiState.value.copy(showZipRestorePicker = true)
             setStatus("Select where to save the restored zip...")
             return

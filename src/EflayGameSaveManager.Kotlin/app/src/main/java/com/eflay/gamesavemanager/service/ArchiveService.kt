@@ -155,6 +155,7 @@ class ArchiveService {
         // Zip type: save the downloaded zip directly without extraction
         val zipUnits = game.saveUnits.filter { it.unitType == SaveUnitType.Zip && it.path != null }
         if (zipUnits.isNotEmpty()) {
+            if (NfsMwControlRestorePlugin.matches(game.name)) throw IllegalStateException("NFS9 ZIP 模式无法保留目标设备按键，已停止恢复，请使用文件夹模式。")
             for (unit in zipUnits) {
                 val targetFile = File(unit.path!!)
                 targetFile.parentFile?.mkdirs()
@@ -202,6 +203,22 @@ class ArchiveService {
                 val sourceRoot = resolveSourceRoot(extractRoot, unit.id, game.saveUnits.size)
                     ?: continue
 
+                var nfsFolderSource: File? = null
+                if (NfsMwControlRestorePlugin.matches(game.name) && unit.unitType == SaveUnitType.Folder) {
+                    val candidateContent = File(sourceRoot, "content")
+                    val candidateSource = if (candidateContent.isDirectory) candidateContent else {
+                        val children = sourceRoot.listFiles().orEmpty()
+                        val only = children.singleOrNull()
+                        if (only?.isDirectory == true && (unit.contentsOnly || only.name.equals(File(path).name, true))) only else sourceRoot
+                    }
+                    nfsFolderSource = candidateSource
+                    val localFolder = if (isRestrictedPath(path)) {
+                        ShizukuHelper.copyFromRestricted(path, File(extractRoot, "nfs-existing-${unit.id}"))
+                            ?: throw IllegalStateException("无法读取 NFS9 本机存档保留按键，请检查 Shizuku 权限。")
+                    } else File(path)
+                    NfsMwControlRestorePlugin.mergeFolder(candidateSource, localFolder, unit.exclude)
+                }
+
                 if (isRestrictedPath(path)) {
                     // Restricted paths (/Android/data/... of another app) need Shizuku shell access.
                     if (!ShizukuHelper.isAvailable()) {
@@ -223,7 +240,7 @@ class ArchiveService {
                     // "content" is only an archive wrapper: copy its children straight
                     // into the target, never create target/content on the device.
                     val contentFolder = File(sourceRoot, "content")
-                    val actualSource = if (unit.unitType == SaveUnitType.Folder && contentFolder.isDirectory)
+                    val actualSource = nfsFolderSource ?: if (unit.unitType == SaveUnitType.Folder && contentFolder.isDirectory)
                         contentFolder else sourceRoot
                     val stagingForRestore = File(extractRoot, "shizuku-out-${unit.id}")
                     stagingForRestore.mkdirs()
@@ -287,7 +304,7 @@ class ArchiveService {
                             // Unwrap the archive-internal content wrapper so files land
                             // directly under the configured target folder.
                             val contentFolder = File(sourceRoot, "content")
-                            val actualSource = if (contentFolder.isDirectory) contentFolder else sourceRoot
+                            val actualSource = nfsFolderSource ?: if (contentFolder.isDirectory) contentFolder else sourceRoot
                             SavePathFilter.copyDirectory(actualSource, File(path), unit.exclude)
                         }
                         SaveUnitType.WinRegistry, SaveUnitType.Zip -> {}

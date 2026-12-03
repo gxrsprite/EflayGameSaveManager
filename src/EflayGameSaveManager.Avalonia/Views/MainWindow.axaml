@@ -1,4 +1,4 @@
-﻿<Window xmlns="https://github.com/avaloniaui"
+<Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:vm="using:EflayGameSaveManager.Avalonia.ViewModels"
         xmlns:core="using:EflayGameSaveManager.Core.Services"
@@ -19,6 +19,19 @@
             <Setter Property="StrokeThickness" Value="1.8"/>
             <Setter Property="StrokeLineCap" Value="Round"/>
         </Style>
+        <Style Selector="Button.nav">
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="MinHeight" Value="40"/>
+            <Setter Property="CornerRadius" Value="10"/>
+            <Setter Property="Padding" Value="4,8"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="12"/>
+        </Style>
+        <Style Selector="Button.nav.games"><Setter Property="Background" Value="#DFEAFE"/><Setter Property="Foreground" Value="#234D91"/></Style>
+        <Style Selector="Button.nav.favorites"><Setter Property="Background" Value="#FFF0C7"/><Setter Property="Foreground" Value="#855500"/></Style>
+        <Style Selector="Button.nav.add"><Setter Property="Background" Value="#DDF4E6"/><Setter Property="Foreground" Value="#17623F"/></Style>
+        <Style Selector="Button.nav.settings"><Setter Property="Background" Value="#ECE6F8"/><Setter Property="Foreground" Value="#614399"/></Style>
     </Window.Styles>
 
     <Grid RowDefinitions="Auto,*" Margin="20">
@@ -80,22 +93,28 @@
         <Grid Grid.Row="1" ColumnDefinitions="320,*" ColumnSpacing="18" Margin="0,18,0,0">
             <Border Background="#FFFFFF" BorderBrush="#D7DEE8" BorderThickness="1" CornerRadius="18" Padding="14">
                 <Grid RowDefinitions="Auto,*">
-                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
-                        <Button Content="{Binding Strings.Games}"
+                    <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="5">
+                        <Button Classes="nav games" Content="{Binding Strings.Games}"
                                 Command="{Binding ShowGameListCommand}" />
-                        <Button Grid.Column="1"
+                        <Button Classes="nav favorites" Grid.Column="1" Content="{Binding Strings.Favorites}"
+                                Command="{Binding ShowFavoritesCommand}" />
+                        <Button Classes="nav add" Grid.Column="2"
                                 Content="{Binding Strings.AddGame}"
                                 Command="{Binding ShowAddGameCommand}" />
-                        <Button Grid.Column="2"
+                        <Button Classes="nav settings" Grid.Column="3"
                                 Content="{Binding Strings.Settings}"
                                 Command="{Binding ShowSettingsCommand}" />
                     </Grid>
 
                     <Grid Grid.Row="1" Margin="0,12,0,0">
                         <Grid IsVisible="{Binding IsGameListView}" RowDefinitions="Auto,*" RowSpacing="10">
-                            <TextBlock Text="{Binding Games.Count, StringFormat=Games: {0}}" FontSize="16" FontWeight="SemiBold"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <TextBlock Text="{Binding Strings.Games}" IsVisible="{Binding !IsFavoritesView}" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding Strings.Favorites}" IsVisible="{Binding IsFavoritesView}" FontSize="16" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding DisplayedGames.Count, StringFormat='({0})'}" FontSize="16" Foreground="#5F7288"/>
+                            </StackPanel>
                             <ListBox Grid.Row="1"
-                                     ItemsSource="{Binding Games}"
+                                     ItemsSource="{Binding DisplayedGames}"
                                      SelectedItem="{Binding SelectedGame}"
                                      ScrollViewer.VerticalScrollBarVisibility="Visible"
                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
@@ -104,7 +123,10 @@
                                     <DataTemplate x:DataType="vm:GameListItemViewModel">
                                         <Border Padding="12" Margin="0,0,0,8" Background="#F8FAFC" CornerRadius="12" BorderBrush="#E2E8F0" BorderThickness="1">
                                             <StackPanel Spacing="4">
-                                                <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="#1B2A3A"/>
+                                                <Grid ColumnDefinitions="*,Auto">
+                                                    <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" Foreground="#1B2A3A" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="1" Text="★" IsVisible="{Binding IsFavorite}" Foreground="#B7791F" Margin="8,0,0,0"/>
+                                                </Grid>
                                                 <TextBlock Text="{Binding Note}" IsVisible="{Binding HasNote}" TextWrapping="Wrap" Foreground="#5F7288"/>
                                                 <TextBlock Text="{Binding CloudBadge}" Foreground="#5F7288"/>
                                             </StackPanel>
@@ -112,6 +134,7 @@
                                     </DataTemplate>
                                 </ListBox.ItemTemplate>
                             </ListBox>
+                            <TextBlock Grid.Row="1" Text="{Binding Strings.NoFavorites}" IsVisible="{Binding HasNoFavorites}" TextWrapping="Wrap" Foreground="#5F7288" Margin="12"/>
                         </Grid>
 
                         <StackPanel IsVisible="{Binding IsAddGameView}" Spacing="10">
@@ -140,7 +163,10 @@
                               AllowAutoHide="False">
                     <StackPanel Spacing="16">
                         <StackPanel Spacing="6">
-                            <TextBlock Text="{Binding SelectedGameName}" FontSize="24" FontWeight="Bold" Foreground="#1B2A3A"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <TextBlock Text="{Binding SelectedGameName}" FontSize="24" FontWeight="Bold" Foreground="#1B2A3A" TextTrimming="CharacterEllipsis" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Classes="nav" Content="{Binding SelectedGameFavoriteLabel}" Command="{Binding ToggleSelectedFavoriteCommand}" IsVisible="{Binding HasSelectedGame}"/>
+                            </Grid>
                             <TextBlock Text="{Binding SelectedGameNote}" IsVisible="{Binding HasSelectedGameNote}" TextWrapping="Wrap" Foreground="#5F7288"/>
                             <TextBlock Text="{Binding SelectedGameStats}" Foreground="#5F7288"/>
                             <TextBlock Text="{Binding SelectedGameCloudState}" Foreground="#394B5A"/>
@@ -152,17 +178,17 @@
                                 <TextBlock Text="{Binding Strings.GameInfoHint}" TextWrapping="Wrap" Foreground="#5F7288"/>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                     <TextBlock Text="{Binding Strings.GameChineseName}" VerticalAlignment="Center" Foreground="#1B2A3A"/>
-                                    <TextBox Grid.Column="1" Text="{Binding EditGameChineseName}" Watermark="{Binding Strings.GameChineseName}"/>
+                                    <TextBox Grid.Column="1" Text="{Binding EditGameChineseName}" PlaceholderText="{Binding Strings.GameChineseName}"/>
                                 </Grid>
                                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                                     <TextBlock Text="{Binding Strings.GameNote}" VerticalAlignment="Center" Foreground="#1B2A3A"/>
-                                    <TextBox Grid.Column="1" Text="{Binding EditGameNote}" Watermark="{Binding Strings.GameNote}"/>
+                                    <TextBox Grid.Column="1" Text="{Binding EditGameNote}" PlaceholderText="{Binding Strings.GameNote}"/>
                                 </Grid>
                             </StackPanel>
                         </Border>
 
-                        <StackPanel Orientation="Horizontal" Spacing="10">
-                            <Button Command="{Binding UploadSelectedGameCurrentSaveCommand}"
+                        <WrapPanel Orientation="Horizontal">
+                            <Button Margin="0,0,10,10" Command="{Binding UploadSelectedGameCurrentSaveCommand}"
                                     IsEnabled="{Binding SelectedGameCanSync}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Viewbox Width="18" Height="18" VerticalAlignment="Center">
@@ -178,7 +204,7 @@
                                     <TextBlock Text="{Binding Strings.SyncCurrentSave}"/>
                                 </StackPanel>
                             </Button>
-                            <Button Command="{Binding RestoreSelectedGameCurrentSaveCommand}"
+                            <Button Margin="0,0,10,10" Command="{Binding RestoreSelectedGameCurrentSaveCommand}"
                                     IsEnabled="{Binding SelectedGameCanSync}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <Viewbox Width="18" Height="18" VerticalAlignment="Center">
@@ -194,16 +220,17 @@
                                     <TextBlock Text="{Binding Strings.RestoreFromCloud}"/>
                                 </StackPanel>
                             </Button>
-                            <Button Content="{Binding Strings.RunGame}"
+                            <Button Margin="0,0,10,10" MinHeight="44" Content="{Binding DmcTrainerLabel}" IsVisible="{Binding IsDmcSelected}" Click="OpenDmcTrainer"/>
+                            <Button Margin="0,0,10,10" Content="{Binding Strings.RunGame}"
                                     Command="{Binding RunCurrentGameCommand}"
                                     IsEnabled="{Binding HasSelectedGame}" />
-                            <Button Content="{Binding Strings.OpenGameFolder}"
+                            <Button Margin="0,0,10,10" Content="{Binding Strings.OpenGameFolder}"
                                     Command="{Binding OpenCurrentGameFolderCommand}"
                                     IsEnabled="{Binding HasSelectedGame}" />
-                            <Button Content="{Binding Strings.SaveDeviceSettings}"
+                            <Button Margin="0,0,10,10" Content="{Binding Strings.SaveDeviceSettings}"
                                     Command="{Binding SaveCurrentDevicePathsCommand}"
                                     IsEnabled="{Binding HasSelectedGame}" />
-                        </StackPanel>
+                        </WrapPanel>
 
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="14">
                             <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="12">
@@ -241,11 +268,11 @@
                                             </Grid>
                                             <Grid ColumnDefinitions="Auto,*" RowDefinitions="Auto,Auto,Auto" ColumnSpacing="10" RowSpacing="8">
                                                 <TextBlock Text="{Binding Strings.ProfileAlias}" VerticalAlignment="Center"/>
-                                                <TextBox Grid.Column="1" Text="{Binding NfsProfileAlias}" MaxLength="16" Watermark="ASCII, max 16 characters"/>
+                                                <TextBox Grid.Column="1" Text="{Binding NfsProfileAlias}" MaxLength="16" PlaceholderText="ASCII, max 16 characters"/>
                                                 <TextBlock Grid.Row="1" Text="{Binding Strings.ProfileMoney}" VerticalAlignment="Center"/>
-                                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NfsProfileMoney}" Watermark="0..4294967295"/>
+                                                <TextBox Grid.Row="1" Grid.Column="1" Text="{Binding NfsProfileMoney}" PlaceholderText="0..4294967295"/>
                                                 <TextBlock Grid.Row="2" Text="{Binding Strings.ProfileTotalBounty}" VerticalAlignment="Center"/>
-                                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NfsProfileBounty}" Watermark="0 or more"/>
+                                                <TextBox Grid.Row="2" Grid.Column="1" Text="{Binding NfsProfileBounty}" PlaceholderText="0 or more"/>
                                             </Grid>
                                             <StackPanel Orientation="Horizontal" Spacing="8">
                                                 <TextBlock Text="{Binding Strings.ProfileBlacklistStage}" VerticalAlignment="Center"/>
@@ -267,7 +294,7 @@
                             <StackPanel Spacing="8">
                                 <TextBlock Text="{Binding Strings.CurrentGameExecutable}" FontWeight="SemiBold" Foreground="#1B2A3A"/>
                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                    <TextBox Text="{Binding CurrentDeviceGamePath}" Watermark="{Binding Strings.CurrentGameExecutableHint}"/>
+                                    <TextBox Text="{Binding CurrentDeviceGamePath}" PlaceholderText="{Binding Strings.CurrentGameExecutableHint}"/>
                                     <Button Grid.Column="1"
                                             Content="{Binding Strings.OpenFolder}"
                                             Command="{Binding OpenCurrentGameFolderCommand}" />
@@ -296,10 +323,10 @@
                                                   ColumnDefinitions="150,*,Auto,Auto,Auto"
                                                   ColumnSpacing="8">
                                                 <TextBox Text="{Binding Category}"
-                                                         Watermark="Category (for example Modifier)"/>
+                                                         PlaceholderText="Category (for example Modifier)"/>
                                                 <TextBox Grid.Column="1"
                                                          Text="{Binding Path}"
-                                                         Watermark="Full path to the external program"/>
+                                                         PlaceholderText="Full path to the external program"/>
                                                 <Button Grid.Column="2"
                                                         Content="Run"
                                                         Command="{Binding RunCommand}"/>
@@ -384,7 +411,7 @@
                                                 <TextBlock Text="{Binding SaveUnitId, StringFormat=Save unit {0}}" Foreground="#394B5A"/>
                                                 <TextBlock Text="{Binding UnitType}" Foreground="#394B5A"/>
                                                 <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
-                                                    <TextBox Text="{Binding Path}" Watermark="Enter current device save path"/>
+                                                    <TextBox Text="{Binding Path}" PlaceholderText="Enter current device save path"/>
                                                     <Button Grid.Column="1"
                                                             Content="Open Folder"
                                                             Command="{Binding OpenPathCommand}" />
@@ -398,12 +425,16 @@
                                                                Foreground="#5F7288"/>
                                                     <TextBox Grid.Column="1"
                                                              Text="{Binding ExcludePatterns}"
-                                                             Watermark="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ExcludePatternsWatermark}"/>
+                                                             PlaceholderText="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ExcludePatternsWatermark}"/>
                                                 </Grid>
                                                 <TextBlock Text="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ExcludePatternsHint}"
                                                            TextWrapping="Wrap"
                                                            FontSize="11"
                                                            Foreground="#8A9AAB"/>
+                                                <CheckBox IsVisible="{Binding IsFolder}" IsChecked="{Binding DeleteBeforeApply}"
+                                                          Content="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.DeleteBeforeApply}"/>
+                                                <TextBlock IsVisible="{Binding IsFolder}" Text="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.DeleteBeforeApplyHint}"
+                                                           TextWrapping="Wrap" FontSize="11" Foreground="#8A9AAB"/>
                                                 <CheckBox IsChecked="{Binding ContentsOnly}"
                                                           Content="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ContentsOnly}"/>
                                                 <TextBlock Text="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ContentsOnlyHint}"
@@ -484,11 +515,11 @@
                         <Border Background="#F8FAFC" BorderBrush="#E2E8F0" BorderThickness="1" CornerRadius="12" Padding="12">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="{Binding Strings.Game}" FontWeight="SemiBold" Foreground="#1B2A3A"/>
-                                <TextBox Text="{Binding AddGameName}" Watermark="{Binding Strings.GameName}"/>
-                                <TextBox Text="{Binding AddGameChineseName}" Watermark="{Binding Strings.GameChineseName}"/>
-                                <TextBox Text="{Binding AddGameNote}" Watermark="{Binding Strings.GameNote}"/>
+                                <TextBox Text="{Binding AddGameName}" PlaceholderText="{Binding Strings.GameName}"/>
+                                <TextBox Text="{Binding AddGameChineseName}" PlaceholderText="{Binding Strings.GameChineseName}"/>
+                                <TextBox Text="{Binding AddGameNote}" PlaceholderText="{Binding Strings.GameNote}"/>
                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                    <TextBox Text="{Binding AddGamePath}" Watermark="{Binding Strings.OptionalGameExecutable}"/>
+                                    <TextBox Text="{Binding AddGamePath}" PlaceholderText="{Binding Strings.OptionalGameExecutable}"/>
                                     <Button Grid.Column="1"
                                             Content="{Binding Strings.SelectPath}"
                                             Command="{Binding ChooseAddGamePathCommand}" />
@@ -533,7 +564,7 @@
                                                             Command="{Binding RemoveCommand}" />
                                                 </Grid>
                                                 <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                                    <TextBox Text="{Binding Path}" Watermark="{Binding PathWatermark}"/>
+                                                    <TextBox Text="{Binding Path}" PlaceholderText="{Binding PathWatermark}"/>
                                                     <Button Grid.Column="1"
                                                             Content="Select Path"
                                                             Command="{Binding ChoosePathCommand}"
@@ -545,8 +576,12 @@
                                                                Foreground="#5F7288"/>
                                                     <TextBox Grid.Column="1"
                                                              Text="{Binding ExcludePatterns}"
-                                                             Watermark="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ExcludePatternsWatermark}"/>
+                                                             PlaceholderText="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ExcludePatternsWatermark}"/>
                                                 </Grid>
+                                                <CheckBox IsVisible="{Binding IsFolder}" IsChecked="{Binding DeleteBeforeApply}"
+                                                          Content="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.DeleteBeforeApply}"/>
+                                                <TextBlock IsVisible="{Binding IsFolder}" Text="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.DeleteBeforeApplyHint}"
+                                                           TextWrapping="Wrap" FontSize="11" Foreground="#8A9AAB"/>
                                                 <CheckBox IsChecked="{Binding ContentsOnly}"
                                                           Content="{Binding $parent[ItemsControl].((vm:MainWindowViewModel)DataContext).Strings.ContentsOnly}"/>
                                             </StackPanel>
@@ -614,25 +649,25 @@
                                     <TextBlock Text="{Binding Strings.Endpoint}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <TextBox Grid.Column="1"
                                              Text="{Binding S3Endpoint}"
-                                             Watermark="https://s3.example.com"/>
+                                             PlaceholderText="https://s3.example.com"/>
 
                                     <TextBlock Grid.Row="1" Text="{Binding Strings.Bucket}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <TextBox Grid.Row="1"
                                              Grid.Column="1"
                                              Text="{Binding S3Bucket}"
-                                             Watermark="game-saves"/>
+                                             PlaceholderText="game-saves"/>
 
                                     <TextBlock Grid.Row="2" Text="{Binding Strings.Region}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <TextBox Grid.Row="2"
                                              Grid.Column="1"
                                              Text="{Binding S3Region}"
-                                             Watermark="auto"/>
+                                             PlaceholderText="auto"/>
 
                                     <TextBlock Grid.Row="3" Text="{Binding Strings.RootPath}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <TextBox Grid.Row="3"
                                              Grid.Column="1"
                                              Text="{Binding S3RootPath}"
-                                             Watermark="GameSaveManager"/>
+                                             PlaceholderText="GameSaveManager"/>
 
                                     <TextBlock Grid.Row="4" Text="{Binding Strings.AccessKeyId}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <TextBox Grid.Row="4"
@@ -657,13 +692,13 @@
                                     <TextBlock Text="{Binding Strings.MaxConcurrency}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <TextBox Grid.Column="1"
                                              Text="{Binding S3MaxConcurrency}"
-                                             Watermark="1"/>
+                                             PlaceholderText="1"/>
 
                                     <TextBlock Grid.Row="1" Text="{Binding Strings.AutoSyncInterval}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <TextBox Grid.Row="1"
                                              Grid.Column="1"
                                              Text="{Binding S3AutoSyncInterval}"
-                                             Watermark="0"/>
+                                             PlaceholderText="0"/>
 
                                     <TextBlock Grid.Row="2" Text="{Binding Strings.AlwaysSync}" VerticalAlignment="Center" Foreground="#394B5A"/>
                                     <CheckBox Grid.Row="2"

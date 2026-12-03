@@ -86,3 +86,8 @@ distribution.private/
 
 # == Git ===
 *.orig
+
+# === 本地临时文件与工具本地设置 ===
+temp/
+.claude/
+

@@ -232,6 +232,20 @@ private fun AllGamesPage(
     editFilePickerLauncher: androidx.activity.result.ActivityResultLauncher<Array<String>>,
     editFolderPickerLauncher: androidx.activity.result.ActivityResultLauncher<Uri?>
 ) {
+    var customPicker by remember { mutableStateOf<String?>(null) }
+    customPicker?.let { target ->
+        val type = if (target == "add") state.selectedSaveUnitType else state.selectedSaveUnitTarget?.unitType ?: SaveUnitType.Folder
+        CustomPathPicker(
+            initialPath = if (target == "add") state.addSavePath else state.editSavePath,
+            folder = type == SaveUnitType.Folder,
+            zip = type == SaveUnitType.Zip,
+            onDismiss = { customPicker = null },
+            onSelect = { path ->
+                if (target == "add") viewModel.updateAddSavePath(path) else viewModel.updateEditSavePath(path)
+                customPicker = null
+            }
+        )
+    }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
 
         // Header panel
@@ -255,6 +269,7 @@ private fun AllGamesPage(
                 onTypeChange = { viewModel.updateSelectedSaveUnitType(it) },
                 onPickFile = { filePickerLauncher.launch(arrayOf("*/*")) },
                 onPickFolder = { folderPickerLauncher.launch(null) },
+                onPickCustom = { customPicker = "add" },
                 onCreate = { viewModel.addGame() },
                 onClose = { viewModel.toggleAddGame() }
             )
@@ -283,6 +298,7 @@ private fun AllGamesPage(
                 onEditContentsOnlyChange = { viewModel.updateEditContentsOnly(it) },
                 onPickEditFile = { editFilePickerLauncher.launch(arrayOf("*/*")) },
                 onPickEditFolder = { editFolderPickerLauncher.launch(null) },
+                onPickEditCustom = { customPicker = "edit" },
                 onSavePaths = { viewModel.saveSelectedGamePaths() },
                 onRefreshCloud = { viewModel.refreshCloud() },
                 onUploadCurrent = { viewModel.uploadCurrent() },

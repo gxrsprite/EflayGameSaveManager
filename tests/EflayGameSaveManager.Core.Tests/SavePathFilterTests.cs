@@ -140,6 +140,39 @@ public sealed class SavePathFilterTests
         }
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Restore_RespectsNestedExclusionsAndClearOption(bool clear)
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var source = Path.Combine(root, "source", "saves");
+            var target = Path.Combine(root, "target", "saves");
+            foreach (var path in new[] { source, target })
+            {
+                Directory.CreateDirectory(Path.Combine(path, "nested", "cache"));
+                File.WriteAllText(Path.Combine(path, "nested", "settings.json"), path == target ? "local" : "remote");
+                File.WriteAllText(Path.Combine(path, "nested", "cache", "data"), path == target ? "local cache" : "remote cache");
+            }
+            File.WriteAllText(Path.Combine(source, "new-save"), "new");
+            File.WriteAllText(Path.Combine(target, "nested", "obsolete"), "old");
+            var service = new ArchiveTransferService();
+            var archive = service.CreateCurrentDeviceArchive(FolderGame(source, []), Device(), Path.Combine(root, "work"));
+            var game = FolderGame(target, ["nested/settings.json", "nested/cache/"]);
+            service.RestoreCurrentDeviceArchive(archive, game with
+            {
+                SaveUnits = [game.SaveUnits[0] with { DeleteBeforeApply = clear }]
+            }, Device());
+            Assert.Equal("local", File.ReadAllText(Path.Combine(target, "nested", "settings.json")));
+            Assert.Equal("local cache", File.ReadAllText(Path.Combine(target, "nested", "cache", "data")));
+            Assert.Equal("new", File.ReadAllText(Path.Combine(target, "new-save")));
+            Assert.Equal(!clear, File.Exists(Path.Combine(target, "nested", "obsolete")));
+        }
+        finally { Directory.Delete(root, recursive: true); }
+    }
+
     [Fact]
     public void Restore_LeavesExcludedFileUntouchedWhenArchiveContainsIt()
     {
@@ -363,6 +396,71 @@ public sealed class SavePathFilterTests
         {
             Directory.Delete(root, recursive: true);
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void NfsRestore_PreservesLocalControlsAndRestoresProgress(bool clear)
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var source = Path.Combine(root, "source", "saves");
+            var target = Path.Combine(root, "target", "saves");
+            Directory.CreateDirectory(Path.Combine(source, "Victor"));
+            Directory.CreateDirectory(Path.Combine(target, "Victor"));
+            var src = MakeNfsSave(0x22, 0x31);
+            var old = MakeNfsSave(0x88, 0x57);
+            File.WriteAllBytes(Path.Combine(source, "Victor", "Victor"), src);
+            File.WriteAllBytes(Path.Combine(target, "Victor", "Victor"), old);
+            var service = new ArchiveTransferService();
+            var game = FolderGame(source, [], true) with { Name = "NFS9" };
+            var archive = service.CreateCurrentDeviceArchive(game, Device(), Path.Combine(root, "work"));
+            var destination = FolderGame(target, [], true) with { Name = "NFS9" };
+            destination = destination with { SaveUnits = [destination.SaveUnits[0] with { DeleteBeforeApply = clear }] };
+            service.RestoreCurrentDeviceArchive(archive, destination, Device());
+            var result = File.ReadAllBytes(Path.Combine(target, "Victor", "Victor"));
+            Assert.Equal(src[0x5000], result[0x5000]);
+            Assert.Equal(old.AsSpan(0xF4CC, 0x390).ToArray(), result.AsSpan(0xF4CC, 0x390).ToArray());
+            Assert.Equal(System.Security.Cryptography.MD5.HashData(result.AsSpan(0x34, result.Length - 0x44)), result[^16..]);
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    [Fact]
+    public void NfsRestore_InvalidLocalProfileStopsBeforeClearing()
+    {
+        var root = NewTempDirectory();
+        try
+        {
+            var source = Path.Combine(root, "source", "saves");
+            var target = Path.Combine(root, "target", "saves");
+            Directory.CreateDirectory(Path.Combine(source, "Victor"));
+            Directory.CreateDirectory(Path.Combine(target, "Victor"));
+            File.WriteAllBytes(Path.Combine(source, "Victor", "Victor"), MakeNfsSave(1, 2));
+            var original = MakeNfsSave(3, 4); original[0x5000] ^= 1;
+            var targetFile = Path.Combine(target, "Victor", "Victor"); File.WriteAllBytes(targetFile, original);
+            var service = new ArchiveTransferService();
+            var archive = service.CreateCurrentDeviceArchive(FolderGame(source, [], true) with { Name = "NFS9" }, Device(), Path.Combine(root, "work"));
+            var game = FolderGame(target, [], true) with { Name = "NFS9" };
+            game = game with { SaveUnits = [game.SaveUnits[0] with { DeleteBeforeApply = true }] };
+            Assert.Throws<InvalidDataException>(() => service.RestoreCurrentDeviceArchive(archive, game, Device()));
+            Assert.Equal(original, File.ReadAllBytes(targetFile));
+        }
+        finally { Directory.Delete(root, true); }
+    }
+
+    private static byte[] MakeNfsSave(byte progress, byte controls)
+    {
+        var data = new byte[0xF86C];
+        System.Buffers.Binary.BinaryPrimitives.WriteInt32LittleEndian(data.AsSpan(4, 4), data.Length);
+        "Game"u8.CopyTo(data.AsSpan(0x44));
+        data[0x5000] = progress;
+        data.AsSpan(0xF4CC, 0x390).Fill(controls);
+        System.Security.Cryptography.MD5.HashData(data.AsSpan(0x44, 0x4034 - 0x44)).CopyTo(data.AsSpan(0x34));
+        NfsMwPersonalSaveEditor.RepairIntegrity(data, false);
+        return data;
     }
 
     private static GameSnapshot FolderGame(

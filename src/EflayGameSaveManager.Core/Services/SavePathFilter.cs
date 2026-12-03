@@ -138,12 +138,18 @@ public static class SavePathFilter
         IReadOnlyList<string>? patterns,
         Action<string, string> copyFile)
     {
+        CopyDirectoryCore(sourceDirectory, destinationDirectory, patterns, copyFile, "");
+    }
+
+    private static void CopyDirectoryCore(string sourceDirectory, string destinationDirectory,
+        IReadOnlyList<string>? patterns, Action<string, string> copyFile, string relativeBase)
+    {
         Directory.CreateDirectory(destinationDirectory);
 
         foreach (var file in Directory.GetFiles(sourceDirectory))
         {
             var name = Path.GetFileName(file);
-            if (IsExcluded(name, name, patterns))
+            if (IsExcluded(name, relativeBase + name, patterns))
             {
                 continue;
             }
@@ -154,12 +160,12 @@ public static class SavePathFilter
         foreach (var directory in Directory.GetDirectories(sourceDirectory))
         {
             var name = Path.GetFileName(directory);
-            if (IsExcluded(name, name + "/", patterns))
+            if (IsExcluded(name, relativeBase + name + "/", patterns) || IsExcluded(name, name + "/", patterns))
             {
                 continue;
             }
 
-            CopyDirectory(directory, Path.Combine(destinationDirectory, name), patterns, copyFile);
+            CopyDirectoryCore(directory, Path.Combine(destinationDirectory, name), patterns, copyFile, relativeBase + name + "/");
         }
     }
 
@@ -180,10 +186,15 @@ public static class SavePathFilter
             return;
         }
 
+        DeleteExcludingCore(directory, patterns, "");
+    }
+
+    private static void DeleteExcludingCore(string directory, IReadOnlyList<string> patterns, string relativeBase)
+    {
         foreach (var file in Directory.GetFiles(directory))
         {
             var name = Path.GetFileName(file);
-            if (!IsExcluded(name, name, patterns))
+            if (!IsExcluded(name, relativeBase + name, patterns))
             {
                 FileCopyHelper.DeleteFileIfExists(file);
             }
@@ -192,12 +203,12 @@ public static class SavePathFilter
         foreach (var child in Directory.GetDirectories(directory))
         {
             var name = Path.GetFileName(child);
-            if (IsExcluded(name, name + "/", patterns))
+            if (IsExcluded(name, relativeBase + name + "/", patterns) || IsExcluded(name, name + "/", patterns))
             {
                 continue;
             }
 
-            DeleteExcluding(child, patterns);
+            DeleteExcludingCore(child, patterns, relativeBase + name + "/");
             if (!Directory.EnumerateFileSystemEntries(child).Any())
             {
                 Directory.Delete(child);

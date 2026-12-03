@@ -155,6 +155,8 @@ public sealed class ArchiveTransferService
 
         if (zipUnits.Length > 0)
         {
+            if (NfsMwControlRestorePlugin.Matches(game.Name))
+                throw new InvalidOperationException("NFS9 ZIP 模式无法读取目标设备的按键设置，已停止恢复；请使用文件夹模式。");
             if (game.SaveUnits.Count(unit => unit.Paths.Any(path => path.DeviceId == currentDevice.DeviceId && !string.IsNullOrWhiteSpace(path.Path))) != 1)
                 throw new InvalidOperationException("每个设备的 ZIP 模式只能配置一个存档单元，不能与其他存档单元混合恢复。");
             var zipWorkRoot = Path.Combine(Path.GetTempPath(), "EflayGameSaveManager", "zip-restore", Guid.NewGuid().ToString("N"));
@@ -215,6 +217,15 @@ public sealed class ArchiveTransferService
                 }
 
                 AppLogger.Info($"Restore unit {localUnit.Id} sourceRoot={sourceRoot}");
+
+                if (NfsMwControlRestorePlugin.Matches(game.Name) && localUnit.UnitType == SaveUnitType.Folder)
+                {
+                    var contentFolderForPlugin = Path.Combine(sourceRoot, "content");
+                    var actualSourceForPlugin = Directory.Exists(contentFolderForPlugin) &&
+                        ZipSaveLayoutService.ReadUnitContentsOnly(archivePath, Path.GetFileName(sourceRoot)) != false
+                        ? contentFolderForPlugin : ResolveFolderContentRoot(sourceRoot, localPath.Path, localUnit.ContentsOnly);
+                    NfsMwControlRestorePlugin.MergeFolder(actualSourceForPlugin, localPath.Path, localUnit.Exclude);
+                }
 
                 if (localUnit.DeleteBeforeApply)
                 {

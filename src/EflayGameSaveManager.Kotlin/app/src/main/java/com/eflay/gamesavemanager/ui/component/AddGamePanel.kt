@@ -23,6 +23,7 @@ fun AddGamePanel(
     onTypeChange: (SaveUnitType) -> Unit,
     onPickFile: () -> Unit,
     onPickFolder: () -> Unit,
+    onPickCustom: () -> Unit,
     onCreate: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -112,6 +113,8 @@ fun AddGamePanel(
                     Text("Pick folder")
                 }
             }
+
+            OutlinedButton(onClick = onPickCustom, modifier = Modifier.fillMaxWidth()) { Text("自定义选择路径") }
 
             OutlinedTextField(
                 value = gamePath,

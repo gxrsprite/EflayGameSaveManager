@@ -18,6 +18,10 @@ public sealed class UiStrings
         RestoreAllSaves = english ? "Restore All Saves" : "恢复全部存档";
         Reload = english ? "Reload" : "重新加载";
         Games = english ? "Games" : "游戏";
+        Favorites = english ? "Favorites" : "收藏";
+        AddFavorite = english ? "☆ Add to favorites" : "☆ 收藏游戏";
+        RemoveFavorite = english ? "★ Remove favorite" : "★ 取消收藏";
+        NoFavorites = english ? "No favorites yet. Select a game to add it." : "还没有收藏游戏，可在游戏详情中添加。";
         AddGame = english ? "Add Game" : "添加游戏";
         Settings = english ? "Settings" : "设置";
         AddGameHint = english ? "Name, executable, and save units are edited on the right." : "游戏名称、可执行文件和存档单元在右侧编辑。";
@@ -88,6 +92,8 @@ public sealed class UiStrings
             ? "Semicolon-separated wildcards for device-local files, e.g. settings*; Prefs.dict. Matching files are never packed on backup and never overwritten on restore."
             : "分号分隔的通配符，用于设备本地文件，例如 settings*; Prefs.dict。匹配的文件备份时不打包、恢复时不覆盖。";
         ExcludePatternsWatermark = english ? "e.g. settings*; Prefs.dict" : "例如 settings*; Prefs.dict";
+        DeleteBeforeApply = english ? "Clear folder before restoring" : "恢复前清空目录";
+        DeleteBeforeApplyHint = english ? "Excluded files and folders are kept. This setting applies to this save unit on all devices sharing the configuration." : "清空时保留排除规则匹配的文件和文件夹。此设置对共用该配置的存档单元生效。";
         ContentsOnly = english ? "Contents only (Folder / ZIP)" : "只同步文件夹内容（Folder / ZIP）";
         ContentsOnlyHint = english
             ? "On: use the contents without the outer folder. Off: retain its name. ZIP uses the same rule; only one outer layer is removed."
@@ -115,6 +121,10 @@ public sealed class UiStrings
     public string RestoreAllSaves { get; }
     public string Reload { get; }
     public string Games { get; }
+    public string Favorites { get; }
+    public string AddFavorite { get; }
+    public string RemoveFavorite { get; }
+    public string NoFavorites { get; }
     public string AddGame { get; }
     public string Settings { get; }
     public string AddGameHint { get; }
@@ -181,6 +191,8 @@ public sealed class UiStrings
     public string ExcludePatterns { get; }
     public string ExcludePatternsHint { get; }
     public string ExcludePatternsWatermark { get; }
+    public string DeleteBeforeApply { get; }
+    public string DeleteBeforeApplyHint { get; }
     public string ContentsOnly { get; }
     public string ContentsOnlyHint { get; }
     public string BuiltInTools { get; }

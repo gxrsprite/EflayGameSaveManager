@@ -532,6 +532,10 @@ Core 使用 `S3CompatibleCloudStorageClient`。Lazarus 使用 `UPascalS3Client.p
 
 ## 11. Avalonia UI 功能
 
+桌面端使用 Avalonia 12.1.6 和 .NET 10。Avalonia 12 已移除旧版 `Avalonia.Diagnostics`；项目当前未接入付费开发者工具，文本框占位符使用 `PlaceholderText`。
+
+桌面端收藏入口使用现有配置的 `favorites` 树：新增收藏以游戏原始名称为叶节点的 `label`，取消收藏时移除同名叶节点并保留已有分组。收藏列表从游戏条目中筛选，配置中找不到对应游戏的节点不会被自动删除。
+
 对应文件：
 
 - `src/EflayGameSaveManager.Avalonia/Views/MainWindow.axaml`
@@ -746,3 +750,7 @@ CloudTool：
 ```powershell
 dotnet build src\EflayGameSaveManager.CloudTool\EflayGameSaveManager.CloudTool.csproj -c Release
 ```
+
+### 恢复前清空与排除规则
+
+文件夹存档单元可设置 `delete_before_apply`，默认关闭。启用后恢复前删除目标目录中未被排除的内容；排除项在清空和恢复覆盖时均保留。排除规则可匹配相对于存档目录的多层路径，例如 `nested/settings.json` 和 `nested/cache/`。该设置属于存档单元，使用同一配置的设备共享。

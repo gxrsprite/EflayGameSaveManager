@@ -31,6 +31,7 @@ fun GameDetailPanel(
     onEditContentsOnlyChange: (Boolean) -> Unit,
     onPickEditFile: () -> Unit,
     onPickEditFolder: () -> Unit,
+    onPickEditCustom: () -> Unit,
     onSavePaths: () -> Unit,
     onRefreshCloud: () -> Unit,
     onUploadCurrent: () -> Unit,
@@ -136,6 +137,8 @@ fun GameDetailPanel(
                             Text("Pick folder", fontSize = 12.sp)
                         }
                     }
+
+                    OutlinedButton(onClick = onPickEditCustom, modifier = Modifier.fillMaxWidth()) { Text("自定义选择路径") }
 
                     OutlinedTextField(
                         value = editGamePath,

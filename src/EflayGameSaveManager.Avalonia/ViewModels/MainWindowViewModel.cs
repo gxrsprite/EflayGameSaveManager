@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
@@ -94,6 +94,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     [ObservableProperty]
     private bool _isGameListView = true;
+
+    [ObservableProperty]
+    private bool _isFavoritesView;
+
+    [ObservableProperty]
+    private bool _hasNoFavorites;
 
     [ObservableProperty]
     private bool _isAddGameView;
@@ -216,6 +222,13 @@ public partial class MainWindowViewModel : ViewModelBase
         AddGameSaveUnits.Any(unit => !string.IsNullOrWhiteSpace(unit.Path));
 
     public ObservableCollection<GameListItemViewModel> Games { get; } = [];
+    public ObservableCollection<GameListItemViewModel> DisplayedGames { get; } = [];
+    public bool IsDmcSelected => OperatingSystem.IsWindows() && SelectedGame is not null &&
+        (DmcGameIdentity.IsMatch(SelectedGame.Name, CurrentDeviceGamePath) ||
+         DmcGameIdentity.IsMatch(SelectedGame.ChineseName, null));
+    public bool IsEnglish => _currentLanguage == AppLanguage.English;
+    public string DmcTrainerLabel => IsEnglish ? "DmC Trainer" : "DmC 修改器";
+    public string SelectedGameFavoriteLabel => SelectedGame?.IsFavorite == true ? Strings.RemoveFavorite : Strings.AddFavorite;
     public ObservableCollection<CurrentSavePathEditorViewModel> CurrentDevicePaths { get; } = [];
     public ObservableCollection<CloudBackupItemViewModel> CloudBackups { get; } = [];
     public ObservableCollection<LocalBackupItemViewModel> LocalBackups { get; } = [];
@@ -246,8 +259,12 @@ public partial class MainWindowViewModel : ViewModelBase
 
     public Task InitializeAsync() => ReloadAsync();
 
+    partial void OnCurrentDeviceGamePathChanged(string value) => OnPropertyChanged(nameof(IsDmcSelected));
+
     partial void OnSelectedGameChanged(GameListItemViewModel? value)
     {
+        OnPropertyChanged(nameof(SelectedGameFavoriteLabel));
+        OnPropertyChanged(nameof(IsDmcSelected));
         _ = HandleSelectedGameChangedAsync(value);
     }
 
@@ -332,6 +349,8 @@ public partial class MainWindowViewModel : ViewModelBase
 
         Strings = UiStrings.Create(value.Code);
         _currentLanguage = value.Code;
+        OnPropertyChanged(nameof(IsEnglish));
+        OnPropertyChanged(nameof(DmcTrainerLabel));
         RefreshGameDisplayNames();
         if (!_isApplyingLanguage && !string.IsNullOrWhiteSpace(_runtimeSettingsConfigPath))
         {
@@ -348,9 +367,55 @@ public partial class MainWindowViewModel : ViewModelBase
     [RelayCommand]
     private void ShowGameList()
     {
+        IsFavoritesView = false;
+        RefreshDisplayedGames();
         IsGameListView = true;
         IsAddGameView = false;
         IsSettingsView = false;
+    }
+
+    [RelayCommand]
+    private void ShowFavorites()
+    {
+        IsFavoritesView = true;
+        RefreshDisplayedGames();
+        IsGameListView = true;
+        IsAddGameView = false;
+        IsSettingsView = false;
+    }
+
+    [RelayCommand]
+    private async Task ToggleSelectedFavoriteAsync()
+    {
+        if (_currentConfig is null || _currentSnapshot is null || SelectedGame is null) return;
+        var game = SelectedGame;
+        var original = _currentConfig.Favorites;
+        var favorite = !game.IsFavorite;
+        _currentConfig.Favorites = FavoriteService.SetFavorite(original, game.Name, favorite);
+        try
+        {
+            await _configurationService.SaveAsync(_currentSnapshot.ConfigPath, _currentConfig);
+            game.IsFavorite = favorite;
+            OnPropertyChanged(nameof(SelectedGameFavoriteLabel));
+            RefreshDisplayedGames();
+            StatusMessage = favorite ? $"已收藏 {game.DisplayName}。" : $"已取消收藏 {game.DisplayName}。";
+        }
+        catch (Exception ex)
+        {
+            _currentConfig.Favorites = original;
+            AppLogger.Error("Failed to save favorites.", ex);
+            StatusMessage = $"保存收藏失败：{ex.Message}";
+        }
+    }
+
+    private void RefreshDisplayedGames()
+    {
+        var selected = SelectedGame;
+        DisplayedGames.Clear();
+        foreach (var game in Games.Where(game => !IsFavoritesView || game.IsFavorite)) DisplayedGames.Add(game);
+        HasNoFavorites = IsFavoritesView && DisplayedGames.Count == 0;
+        if (selected is not null && DisplayedGames.Contains(selected)) SelectedGame = selected;
+        else if (IsFavoritesView) SelectedGame = DisplayedGames.FirstOrDefault();
     }
 
     [RelayCommand]
@@ -517,6 +582,7 @@ public partial class MainWindowViewModel : ViewModelBase
                     saveUnit.Paths[_currentSnapshot.CurrentDevice.DeviceId] = pathEditor.Path.Trim();
                     saveUnit.Exclude = SavePathFilter.ParsePatterns(pathEditor.ExcludePatterns);
                     saveUnit.ContentsOnly = pathEditor.ContentsOnly;
+                    saveUnit.DeleteBeforeApply = pathEditor.DeleteBeforeApply;
                 }
 
                 if (!string.IsNullOrWhiteSpace(CurrentDeviceGamePath))
@@ -672,7 +738,7 @@ public partial class MainWindowViewModel : ViewModelBase
             {
                 Id = index,
                 UnitType = unit.UnitType,
-                DeleteBeforeApply = false,
+                DeleteBeforeApply = unit.DeleteBeforeApply,
                 Exclude = SavePathFilter.ParsePatterns(unit.ExcludePatterns),
                 ContentsOnly = unit.ContentsOnly,
                 Paths = new Dictionary<string, string>
@@ -1283,13 +1349,15 @@ public partial class MainWindowViewModel : ViewModelBase
         foreach (var game in snapshot.Games)
         {
             var item = new GameListItemViewModel(game.Name, game.ChineseName, game.Note, game.CloudSyncEnabled);
+            item.IsFavorite = FavoriteService.Contains(config.Favorites, game.Name);
             item.RefreshDisplayName(_currentLanguage);
             Games.Add(item);
         }
 
-        SelectedGame = Games.FirstOrDefault(item =>
+        RefreshDisplayedGames();
+        SelectedGame = DisplayedGames.FirstOrDefault(item =>
                            string.Equals(item.Name, selectedGameName, StringComparison.Ordinal))
-                       ?? Games.FirstOrDefault();
+                       ?? DisplayedGames.FirstOrDefault();
     }
 
     private void ApplyRuntimeLanguage(string configPath)
@@ -1301,6 +1369,7 @@ public partial class MainWindowViewModel : ViewModelBase
         _isApplyingLanguage = true;
         _currentLanguage = language;
         Strings = UiStrings.Create(language);
+        OnPropertyChanged(nameof(SelectedGameFavoriteLabel));
         SelectedLanguage = LanguageOptions.First(option =>
             string.Equals(option.Code, language, StringComparison.OrdinalIgnoreCase));
         _isApplyingLanguage = false;
@@ -1389,6 +1458,7 @@ public partial class MainWindowViewModel : ViewModelBase
                 _currentConfig?.Games
                     .FirstOrDefault(item => string.Equals(item.Name, game.Name, StringComparison.Ordinal))?
                     .SavePaths.FirstOrDefault(unit => unit.Id == currentPath.SaveUnitId)?.ContentsOnly ?? false,
+                currentPath.DeleteBeforeApply,
                 OpenPath,
                 _pathPickerService,
                 async () => await SaveCurrentDevicePathsAsync()));
@@ -1709,6 +1779,9 @@ public sealed partial class GameListItemViewModel : ObservableObject
     }
 
     [ObservableProperty]
+    private bool _isFavorite;
+
+    [ObservableProperty]
     private bool _cloudSaveAvailable;
 
     [ObservableProperty]
@@ -1786,6 +1859,8 @@ public sealed partial class AddGameSaveUnitEditorViewModel : ObservableObject
         _ => @"<home>\Saved Games\GameName"
     };
 
+    public bool IsFolder => UnitType == SaveUnitType.Folder;
+
     public bool CanChoosePath => UnitType != SaveUnitType.WinRegistry;
 
     public IAsyncRelayCommand ChoosePathCommand { get; }
@@ -1802,6 +1877,9 @@ public sealed partial class AddGameSaveUnitEditorViewModel : ObservableObject
     /// <summary>Folder units only: sync the folder's contents and ignore its own name.</summary>
     [ObservableProperty]
     private bool contentsOnly;
+
+    [ObservableProperty]
+    private bool deleteBeforeApply;
 
     partial void OnPathChanged(string value)
     {
@@ -1836,6 +1914,7 @@ public sealed partial class CurrentSavePathEditorViewModel : ObservableObject
         string path,
         string excludePatterns,
         bool contentsOnly,
+        bool deleteBeforeApply,
         Action<string> openPath,
         IPathPickerService pathPickerService,
         Func<Task> savePathsAsync)
@@ -1845,6 +1924,7 @@ public sealed partial class CurrentSavePathEditorViewModel : ObservableObject
         this.path = path;
         this.excludePatterns = excludePatterns;
         this.contentsOnly = contentsOnly;
+        this.deleteBeforeApply = deleteBeforeApply;
         _pathPickerService = pathPickerService;
         _savePathsAsync = savePathsAsync;
         OpenPathCommand = new RelayCommand(() => openPath(Path));
@@ -1854,6 +1934,8 @@ public sealed partial class CurrentSavePathEditorViewModel : ObservableObject
     public int SaveUnitId { get; }
 
     public SaveUnitType UnitType { get; }
+
+    public bool IsFolder => UnitType == SaveUnitType.Folder;
 
     public IRelayCommand OpenPathCommand { get; }
 
@@ -1869,6 +1951,9 @@ public sealed partial class CurrentSavePathEditorViewModel : ObservableObject
     /// <summary>Folder units only: sync the folder's contents and ignore its own name.</summary>
     [ObservableProperty]
     private bool contentsOnly;
+
+    [ObservableProperty]
+    private bool deleteBeforeApply;
 
     private async Task ChoosePathAsync()
     {

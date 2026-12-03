@@ -676,6 +676,11 @@ public partial class MainPageViewModel : ObservableObject
 
         if (GameHasZipUnits())
         {
+            if (NfsMwControlRestorePlugin.Matches(game.Name))
+            {
+                StatusMessage = "NFS9 ZIP 模式无法保留目标设备按键，请使用文件夹模式。";
+                return;
+            }
             if (!CanUseSingleZipUnit()) return;
             var zipUnit = GetZipUnit();
             var configuredZipPath = GetConfiguredZipPath();
@@ -880,6 +885,12 @@ public partial class MainPageViewModel : ObservableObject
             // works before the staged files are merged back into the real directory.
             var tempDir = AndroidGameSnapshotFactory.GetRestoreStagingPath(
                 stagingRoot, unit.Id, unit.UnitType, originalPath);
+            if (NfsMwControlRestorePlugin.Matches(gameName))
+            {
+                var stagedExisting = await Platforms.Android.ShizukuFileService.CopyFromRestrictedAsync(originalPath, Path.GetDirectoryName(tempDir)!);
+                if (stagedExisting is null || !string.Equals(stagedExisting, tempDir, StringComparison.Ordinal))
+                    throw new InvalidOperationException("NFS9 无法读取受限目录中的本机按键设置，已停止恢复；请检查 Shizuku 权限和路径。");
+            }
             unit.Paths[deviceId] = tempDir;
             redirects.Add(new RestoreRedirect(originalPath, tempDir, deviceId, unit.Id));
         }

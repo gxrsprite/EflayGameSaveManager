@@ -9,6 +9,7 @@ public sealed class CustomPathPage : ContentPage
     private readonly TaskCompletionSource<StorageSelectionResult> _completion = new(TaskCreationOptions.RunContinuationsAsynchronously);
     private readonly Entry _path = new() { Placeholder = "/data/data/包名/files", AutomationId = "CustomPathEntry" };
     private readonly Label _status = new() { FontSize = 12 };
+    private readonly Button _locationsButton = new() { Text = "☰", AutomationId = "PathLocationsMenu", WidthRequest = 48, HeightRequest = 48, Padding = 0, FontSize = 22 };
     private readonly ObservableCollection<PathItem> _entries = [];
     private readonly CollectionView _items = new()
     {
@@ -29,6 +30,7 @@ public sealed class CustomPathPage : ContentPage
     {
         _folder = folder;
         _zip = zip;
+        SemanticProperties.SetDescription(_locationsButton, "快捷位置");
         _items.ItemsSource = _entries;
         _items.ItemTemplate = new DataTemplate(CreateRow);
         _items.SelectionChanged += async (_, args) =>
@@ -61,12 +63,23 @@ public sealed class CustomPathPage : ContentPage
         navigation.Add(up); navigation.Add(go, 1);
         var actions = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star)], ColumnSpacing = 8 };
         actions.Add(cancel); actions.Add(select, 1);
-        var layout = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto)], RowSpacing = 10 };
-        layout.Add(new Label { Text = folder ? "选择文件夹，也可直接填写完整路径" : "选择文件，也可直接填写完整路径", FontSize = 18 }, 0, 0);
-        layout.Add(_path, 0, 1); layout.Add(navigation, 0, 2); layout.Add(_status, 0, 3);
+        var header = new Grid { ColumnDefinitions = [new ColumnDefinition(GridLength.Auto), new ColumnDefinition(GridLength.Star)], ColumnSpacing = 10 };
+        header.Add(_locationsButton);
+        header.Add(new Label { Text = folder ? "选择文件夹，也可直接填写完整路径" : "选择文件，也可直接填写完整路径", FontSize = 18, VerticalOptions = LayoutOptions.Center }, 1);
+        var locations = new VerticalStackLayout { IsVisible = false, Spacing = 6 };
+        var internalStorage = new Button { Text = "内部存储  /storage/emulated/0", AutomationId = "InternalStorageShortcut" };
+        var root = new Button { Text = "根目录  /", AutomationId = "RootDirectoryShortcut" };
+        locations.Add(internalStorage);
+        locations.Add(root);
+        _locationsButton.Clicked += (_, _) => locations.IsVisible = !locations.IsVisible;
+        internalStorage.Clicked += async (_, _) => { locations.IsVisible = false; await BrowseAsync("/storage/emulated/0"); };
+        root.Clicked += async (_, _) => { locations.IsVisible = false; await BrowseAsync("/"); };
+        var layout = new Grid { RowDefinitions = [new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Auto), new RowDefinition(GridLength.Star), new RowDefinition(GridLength.Auto)], RowSpacing = 10 };
+        layout.Add(header, 0, 0); layout.Add(locations, 0, 1);
+        layout.Add(_path, 0, 2); layout.Add(navigation, 0, 3); layout.Add(_status, 0, 4);
         layout.Add(new Border { Stroke = Color.FromArgb("#E2E8F0"), StrokeThickness = 1,
-            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 }, Content = _items }, 0, 4);
-        layout.Add(actions, 0, 5);
+            StrokeShape = new Microsoft.Maui.Controls.Shapes.RoundRectangle { CornerRadius = 8 }, Content = _items }, 0, 5);
+        layout.Add(actions, 0, 6);
         Content = layout;
     }
 
@@ -93,6 +106,7 @@ public sealed class CustomPathPage : ContentPage
     {
         if (_loading) return;
         _loading = true;
+        _locationsButton.IsEnabled = false;
         _entries.Clear();
         _directoryPath = path;
         _path.Text = path;
@@ -106,7 +120,7 @@ public sealed class CustomPathPage : ContentPage
             _status.Text = "可进入目录，或直接编辑上方路径后确认。";
         }
         catch (Exception ex) { _status.Text = ex.Message + "\n仍可手动填写路径；读取 /data/data 私有目录通常需要 root Shizuku。"; }
-        finally { _loading = false; }
+        finally { _loading = false; _locationsButton.IsEnabled = true; }
     }
 
     private static View CreateRow()

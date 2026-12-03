@@ -10,6 +10,8 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <InternalsVisibleTo Include="EflayGameSaveManager.Core.Tests" />
+    <InternalsVisibleTo Include="GameSaveManager" />
     <EmbeddedResource Include="Assets\NfsMwBossReady\*.json" />
     <PackageReference Include="SharpCompress" Version="0.49.1" />
   </ItemGroup>

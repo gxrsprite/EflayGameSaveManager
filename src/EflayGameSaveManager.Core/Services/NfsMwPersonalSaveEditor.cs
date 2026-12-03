@@ -296,7 +296,7 @@ public sealed class NfsMwPersonalSaveEditor
         return Encoding.ASCII.GetString(field);
     }
 
-    private static void RepairIntegrity(byte[] bytes, bool useFullFileHash)
+    internal static void RepairIntegrity(byte[] bytes, bool useFullFileHash)
     {
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(FileSizeOffset, 4), (uint)bytes.Length);
         var tail = bytes.AsSpan(bytes.Length - Md5Length, Md5Length);
@@ -310,7 +310,7 @@ public sealed class NfsMwPersonalSaveEditor
         BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(CrcBlock2Offset, 4), EaCrc32(bytes.AsSpan(0, CrcBlock2Offset)));
     }
 
-    private static uint EaCrc32(ReadOnlySpan<byte> data)
+    internal static uint EaCrc32(ReadOnlySpan<byte> data)
     {
         if (data.Length < 4) return 0;
         uint crc = BinaryPrimitives.ReadUInt32BigEndian(data[..4]);
