@@ -32,8 +32,8 @@ Eflay Game Save Manager 是一个游戏存档管理器，用一份共享 JSON �
   - 内置 S3 状态/上传/恢复逻辑，恢复 zip 解压依赖外部 7-Zip。
 - `src/EflayGameSaveManager.CloudTool`
   - 命令行工具，用 Core 实现脚本化云操作。
-- `src/EflayGameSaveManager.Lvgl`
-  - 实验性 LVGLSharp UI，不是当前主线。
+- `src/EflayGameSaveManager.AwAUI`
+  - 基于 AwAUI 的纯 C# 轻量桌面 UI，复用 Core 层逻辑。
 - `tests/EflayGameSaveManager.Core.Tests`
   - Core 层测试。
 

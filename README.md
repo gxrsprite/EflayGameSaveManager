@@ -142,18 +142,6 @@ Native AOT publish script:
 publishscript\publish-cloudtool-aot-win-x64.bat
 ```
 
-### `EflayGameSaveManager.Lvgl`
-
-Experimental LVGLSharp front end.
-
-This version has not produced a usable result yet and is still in the trial stage. It is kept in the solution for exploration, but it should not be treated as a stable or recommended UI at the moment.
-
-Current notes:
-
-- Uses `LVGLSharp.Forms` and `LVGLSharp.Runtime.Windows`.
-- Attempts a paged game list and basic cloud sync/restore actions.
-- Not the current Winlator delivery target.
-
 ### `EflayGameSaveManager.Maui`
 
 .NET MAUI Android 客户端，共享 `EflayGameSaveManager.Core` 业务逻辑。
@@ -201,22 +189,23 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 APK ~17MB，增量编译 ~30s。用 Android Studio 打开 `src/EflayGameSaveManager.Kotlin` 目录即可 IDE 开发。
 
-### `EflayGameSaveManager.MewUI`
+### `EflayGameSaveManager.AwAUI`
 
-Lightweight desktop UI built with MewUI.
+Lightweight pure-C# desktop UI built with AwAUI (`AwAUI` + `AwAUI.Desktop.Windows` + `AwAUI.Themes.Fluent`), following the Avalonia desktop layout.
 
 Current scope:
 
-- Reuses `EflayGameSaveManager.Core` for configuration loading, save snapshot resolution, and S3-compatible cloud sync.
-- Lists configured games and shows current-device save paths, executable path, and basic cloud status.
-- Supports opening save/game folders, running the configured game executable, uploading current save to cloud, and restoring the current cloud save.
-- Supports a basic "quick add game" flow for adding a folder-save game with one current-device save path and an optional executable path.
-- Can start without an existing `GameSaveManager.config.json`; adding the first game writes a new config file.
+- Reuses `EflayGameSaveManager.Core` for configuration loading, save snapshot resolution, local backups, migration packages, and S3-compatible cloud sync.
+- Top header bar with collapsible environment info, cloud status refresh, upload-all-to-cloud, full migration package export/restore, and reload.
+- Left 4-button navigation (`Games`, `Favorites`, `Add`, `Settings`) with game search and favorites filtering.
+- Single-page per-game management matching the Avalonia layout: Chinese name/note editing, game executable path, external launchers (add/run/select/remove), editable current-device save paths (`exclude`, `delete_before_apply`, `contents_only`), cloud backups (rebuild index, download ZIP, restore, delete, description editing), and local backups (create, restore, delete, description editing).
+- Dedicated `Add` page (multiple `Folder`, `File`, `WinRegistry`, `Zip` save units with native picker) and `Settings` page (instant Chinese/English language switch, S3 storage settings, and sync options).
+- Uses the stable CPU software renderer by default; pass `--gpu` to opt in to GPU rendering.
 
 Build:
 
 ```powershell
-dotnet build src\EflayGameSaveManager.MewUI\EflayGameSaveManager.MewUI.csproj
+dotnet build src\EflayGameSaveManager.AwAUI\EflayGameSaveManager.AwAUI.csproj -c Release
 ```
 
 ### `EflayGameSaveManager.Core.Tests`
@@ -363,20 +352,21 @@ cd src/EflayGameSaveManager.Kotlin && ./gradlew assembleDebug
 
 APK ~17MB，Android Studio 直接打开 `src/EflayGameSaveManager.Kotlin` 即可开发。
 
-### `EflayGameSaveManager.MewUI`
+### `EflayGameSaveManager.AwAUI`
 
-基于 MewUI 的轻量 .NET 桌面版。
+基于 AwAUI（纯 C# 自绘 UI 引擎，`AwAUI` + `AwAUI.Desktop.Windows` + Fluent 主题）的轻量桌面版，界面布局对齐 Avalonia 主版。
 
 当前功能：
-- 复用 `EflayGameSaveManager.Core` 的配置读取、路径解析和 S3 兼容云同步
-- 查看游戏列表、当前设备存档路径、当前设备游戏路径和基础云状态
-- 支持打开存档目录、打开游戏目录、运行游戏、上传当前存档到云端、恢复当前云端存档
-- 支持一个基础的”快速添加游戏”流程，可新增一个带单个当前设备文件夹存档路径的游戏，游戏路径可选
-- 无需预先存在 `GameSaveManager.config.json`；首次添加游戏后会自动写出配置文件
+- 复用 `EflayGameSaveManager.Core` 的配置读取、路径解析、本地备份、全量迁移包和 S3 兼容云同步
+- 顶部全局操作栏：折叠环境信息、刷新云状态、全部备份到云端、全量备份/全量恢复、重新加载
+- 左侧四色导航（游戏 / 收藏 / 添加 / 设置），支持游戏搜索与收藏筛选
+- 右侧单游戏卡片流：编辑中文名与备注、上传/恢复云存档、启动游戏、打开目录、编辑当前设备可执行路径、外部启动程序管理、云端备份列表（重建索引 / 下载 ZIP / 恢复 / 删除 / 备注编辑）、当前设备存档单元路径与选项编辑（排除规则 / `delete_before_apply` / `contents_only`）、本地备份管理
+- 独立的“添加游戏”页（支持多存档单元：`Folder` / `File` / `WinRegistry` / `Zip`，含原生目录/文件选择器）与“设置”页（中英文切换、S3 存储与同步选项）
+- 默认使用稳定的 CPU 软件渲染；如需启用 GPU 渲染可传 `--gpu`
 
 构建：
 ```powershell
-dotnet build src\EflayGameSaveManager.MewUI\EflayGameSaveManager.MewUI.csproj
+dotnet build src\EflayGameSaveManager.AwAUI\EflayGameSaveManager.AwAUI.csproj -c Release
 ```
 
 ### `EflayGameSaveManager.Lazarus`
